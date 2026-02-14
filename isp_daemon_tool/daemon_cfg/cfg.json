@@ -25,6 +25,7 @@
 	"sbm-buf-line": 64,
 	"sbm-buf-size": 16,
 	"is_fastboot_mode": false,
+	"enable_dump_boot_video": false,
 	"video-src-info": [
 		{
 			"chn": 0,

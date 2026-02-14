@@ -312,11 +312,6 @@ int module_sys_vi_init(void *pipe_cfg)
 		stSize.u32Width = stSnsCfg->u32ImageWigth[i];
 		stSize.u32Height = stSnsCfg->u32ImageHeight[i];
 
-		if (i < cfg->dev_num) {
-			cfg[i].src_width = stSize.u32Width;
-			cfg[i].src_height = stSize.u32Height;
-		}
-
 		u32BlkSize = COMMON_GetPicBufferSize(
 			stSize.u32Width, stSize.u32Height,
 			g_stViConfig.astViInfo[i].stChnInfo.enPixFormat,
@@ -521,6 +516,11 @@ int module_sys_vi_init(void *pipe_cfg)
 	/************************************************
 	 * start isp
 	 ************************************************/
+	if (cfg->enable_dump_boot_video) {
+		for (int i = 0; i < stSnsIniCfg->devNum; i++) {
+			CVI_ISP_SetBypassFrm(i, 0); // for debug boot converge
+		}
+	}
 	s32Ret = SAMPLE_COMM_VI_CreateIsp(&g_stViConfig);
 	if (s32Ret != CVI_SUCCESS) {
 		clog_e("VI_CreateIsp failed with %#x!\n", s32Ret);

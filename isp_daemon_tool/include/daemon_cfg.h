@@ -120,6 +120,7 @@ typedef struct daemon_pipe_cfg_t {
 	int vi_vpss_mode;
 	int raw_replay_enable;
 	int is_fastboot_mode;
+	int enable_dump_boot_video;
 	int max_use_tpu_num;
 	char teaisp_faceae_model_path[MAX_PATH_LEN];
 	char teaisp_pq_model_path[MAX_PATH_LEN];

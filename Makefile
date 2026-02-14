@@ -19,7 +19,6 @@ MW_SAMPLE_COMMON_PATH=$(TOP_DIR)/cvi_mpi/sample_app/common
 #include $(MW_PATH)/component/isp/common/Kbuild
 
 SDIR = $(PWD)/isp_daemon_tool/src
-SELF_TEST_SDIR = $(PWD)/self_test
 TMP_FOLDER = tmp
 ISP_DIR = $(TOP_DIR)/cvi_mpi/modules/isp
 ISP_COMMON_DIR = $(ISP_DIR)/common
@@ -43,9 +42,6 @@ COBJS = $(patsubst $(SDIR)/%.c, $(TMP_FOLDER)/%.o, $(wildcard $(SDIR)/*.c))
 CDEPS = $(patsubst $(SDIR)/%.c, $(TMP_FOLDER)/%.d, $(wildcard $(SDIR)/*.c))
 COBJS += $(patsubst $(SDIR)/module/%.c, $(TMP_FOLDER)/module/%.o, $(wildcard $(SDIR)/module/*.c))
 CDEPS += $(patsubst $(SDIR)/module/%.c, $(TMP_FOLDER)/module/%.d, $(wildcard $(SDIR)/module/*.c))
-
-SELF_TEST_OBJS = $(patsubst $(SELF_TEST_SDIR)/%.c, $(TMP_FOLDER)/%.o, $(wildcard $(SELF_TEST_SDIR)/*.c))
-SELF_TEST_DEPS = $(patsubst $(SELF_TEST_SDIR)/%.c, $(TMP_FOLDER)/%.d, $(wildcard $(SELF_TEST_SDIR)/*.c))
 
 # mw sample common
 SAMPLE_SRCS = $(wildcard $(MW_SAMPLE_COMMON_PATH)/*.c)
@@ -79,7 +75,6 @@ PREBUILT_OBJS :=
 
 TARGET = isp_tool_daemon
 CTRL_TARGET = isp_tool_daemon_ctrl
-SELF_TEST_TARGET = self_test.out
 OUT_TARBALL = isp_tool_daemon.tar.gz
 
 PKG_CONFIG_PATH = $(MW_PATH)/pkgconfig
@@ -116,8 +111,11 @@ LOCAL_LDFLAGS += -L$(CVI_RTSP_PATH)/install/lib
 LOCAL_LDFLAGS += -shared-libgcc
 CFLAGS += -DENABLE_TEAISP_PQ -DENABLE_FACE_AE
 
-.PHONY: clean all package test
-all: prepare ctrl_tool $(TARGET) $(SELF_TEST_TARGET)
+.PHONY: clean all package test test_tool
+all: prepare ctrl_tool $(TARGET) test_tool
+
+test_tool:
+	@cd test_tool && $(MAKE) all
 
 ctrl_tool:
 	@cd isp_daemon_ctrl_tool;make;cd ..
@@ -142,19 +140,11 @@ $(TMP_FOLDER)/%.o: $(CTRL_SRC_DIR)/%.c | prepare
 	$(CC) $(CFLAGS) $(LOCAL_CFLAGS) $(LOCAL_CPPFLAGS) -c $< -o $@
 	@echo [$(notdir $(CXX))] $(notdir $@)
 
-$(TMP_FOLDER)/%.o: $(SELF_TEST_SDIR)/%.c | prepare
-	$(CC) $(CFLAGS) $(LOCAL_CFLAGS) $(LOCAL_CPPFLAGS) -c $< -o $@
-	@echo [$(notdir $(CXX))] $(notdir $@)
-
-$(SELF_TEST_TARGET): $(SELF_TEST_OBJS) $(SAMPLE_OBJS) | prepare
-	$(CC) -o $@ $^ $(PREBUILT_OBJS) $(ELFFLAGS) $(LOCAL_LDFLAGS)
-	@echo -e $(BLUE)[LINK]$(END)[$(notdir $(CXX))] $(notdir $@)
-
-package: $(TARGET) ctrl_tool $(SELF_TEST_TARGET)
+package: $(TARGET) ctrl_tool test_tool
 	@rm -rf install/*
 	@mkdir -p install/lib
+	@mkdir -p install/test_tool
 	@cp $(TARGET) install/
-	@cp $(SELF_TEST_TARGET) install/
 	@cp isp_daemon_ctrl_tool/$(CTRL_TARGET) install/
 	@cp isp_daemon_tool/CviIspTool.sh install/
 	@cp isp_daemon_tool/daemon_cfg/* install/
@@ -185,6 +175,8 @@ endif
 	@cp -Lrf $(BM_LIB)/libbmlib.so* install/lib
 	@cp -Lrf $(BM_LIB)/libbmrt.so* install/lib
 	@cp -Lrf $(TPU_KERNEL_LIB)/libtpu_kernel_module.so install/lib
+	@if [ -d test_tool/install ]; then cp -rf test_tool/install/* install/test_tool/; fi
+	@if [ -f test_tool/run_test_tool.sh ]; then cp test_tool/run_test_tool.sh install/ && chmod +x install/run_test_tool.sh; fi
 
 	@tar -zcf $(OUT_TARBALL) install
 	@echo "package: tar $(OUT_TARBALL) successful!"
@@ -192,7 +184,8 @@ endif
 clean:
 	@cd isp_test;make clean
 	@cd isp_daemon_ctrl_tool;make clean;cd ..
-	@rm -f $(COBJS) $(SAMPLE_OBJS) $(CDEPS) $(TARGET) $(SELF_TEST_TARGET) $(SAMPLE_DEPS)
+	@cd test_tool && $(MAKE) clean
+	@rm -f $(COBJS) $(SAMPLE_OBJS) $(CDEPS) $(TARGET) $(SAMPLE_DEPS)
 	@rm -rf install $(TMP_FOLDER)
 	@rm -rf $(OUT_TARBALL)
 
