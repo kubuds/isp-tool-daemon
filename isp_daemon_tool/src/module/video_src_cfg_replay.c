@@ -695,7 +695,7 @@ static CVI_S32 replay_send_usr_pic(raw_replay_cfg_t *cfg)
 	return CVI_SUCCESS;
 }
 
-int replay_sys_vi_int(daemon_pipe_cfg_t *pipe_cfg)
+int replay_sys_vi_init(daemon_pipe_cfg_t *pipe_cfg)
 {
 	raw_replay_cfg_t *replay_cfg = &pipe_cfg->raw_replay_cfg;
 	CVI_S32 s32Ret = CVI_SUCCESS;

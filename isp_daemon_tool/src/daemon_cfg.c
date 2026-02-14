@@ -2,6 +2,7 @@
 #include "daemon_base.h"
 #include "daemon_cfg.h"
 #include "cvi_json.h"
+#include "cvi_sensor.h"
 
 #define GET_VC_KEY_VAL(p_vc_cfg, sub_cfg, key, sub_key)\
 {\
@@ -70,6 +71,39 @@ static int get_json_object_from_file(const char *json_path, struct cvi_json_obje
 	}
 
 	free(buffer);
+
+	return 0;
+}
+
+static int init_pipe_cfg_src_width_height_from_sns_cfg(int dev_num, daemon_pipe_cfg_t *p_cfg)
+{
+	int ret;
+	SENSOR_CFG_S stIniCfg;
+
+	memset(&stIniCfg, 0, sizeof(SENSOR_CFG_S));
+
+	ret = CVI_SNS_SetIniPath(p_cfg->sns_cfg_ini);
+	if (ret == CVI_FAILURE) {
+		clog_e("[ERROR] set ini path: %s fail\n", p_cfg->sns_cfg_ini);
+		return ret;
+	}
+
+	ret = CVI_SNS_ParseIni(&stIniCfg);
+	if (ret == CVI_FAILURE) {
+		clog_e("[ERROR] Parse fail\n");
+		return ret;
+	}
+
+	ret = CVI_SNS_GetConfigInfo(&stIniCfg);
+	if (ret == CVI_FAILURE) {
+		clog_e("[ERROR] get sns cfg failed\n");
+		return ret;
+	}
+
+	for (int i = 0; i < dev_num; i++) {
+		p_cfg[i].src_width = stIniCfg.sns_cfg.u32ImageWigth[i];
+		p_cfg[i].src_height = stIniCfg.sns_cfg.u32ImageHeight[i];
+	}
 
 	return 0;
 }
@@ -151,6 +185,16 @@ int daemon_pipe_cfg_init(const char *json_path, daemon_pipe_cfg_t **p_pipe_cfg)
 			p_cfg->is_fastboot_mode = 1;
 		} else {
 			p_cfg->is_fastboot_mode = 0;
+		}
+	}
+
+	if (cvi_json_object_object_get_ex(json_obj, "enable_dump_boot_video", &val_json_object)) {
+		const char *tmp_str = cvi_json_object_get_string(val_json_object);
+
+		if (strcmp(tmp_str, "true") == 0) {
+			p_cfg->enable_dump_boot_video = 1;
+		} else {
+			p_cfg->enable_dump_boot_video = 0;
 		}
 	}
 
@@ -312,6 +356,8 @@ int daemon_pipe_cfg_init(const char *json_path, daemon_pipe_cfg_t **p_pipe_cfg)
 
 	*p_pipe_cfg = p_cfg;
 
+	init_pipe_cfg_src_width_height_from_sns_cfg(dev_num, p_cfg);
+
 	printf("----------------------------------------------------------------------------\n");
 	return 0;
 }
@@ -337,6 +383,7 @@ static int print_daemon_pipe_cfg(daemon_pipe_cfg_t *p_cfg)
 		printf("\tteaisp-pq-model: %s\n", p_cfg[i].teaisp_pq_model_path);
 		printf("\treplay-mode: %d\n", p_cfg[i].raw_replay_enable);
 		printf("\tis_fastboot_mode: %d\n", p_cfg[i].is_fastboot_mode);
+		printf("\tenable_dump_boot_video: %d\n", p_cfg[i].enable_dump_boot_video);
 		printf("\tchn: %d\n", p_cfg[i].video_pipe_cfg.chn);
 		printf("\tbuf-blk-cnt: %d\n", p_cfg[i].video_pipe_cfg.buf_blk_cnt);
 		printf("\tis_wdr_mode: %d\n", p_cfg[i].video_pipe_cfg.is_wdr_mode);
